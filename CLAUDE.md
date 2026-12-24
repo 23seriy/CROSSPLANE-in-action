@@ -6,7 +6,7 @@ Hands-on demo of **Crossplane** — Kubernetes-native cloud infrastructure provi
 
 ## Tech Stack
 
-- **App**: Go 1.24 (resource-api)
+- **App**: Go 1.27 (resource-api)
 - **Platform**: Minikube (profile: `crossplane-demo`, Kubernetes v1.32.0)
 - **Tool**: Crossplane v2.3 + Upbound AWS S3 Provider v1.7.0
 - **Cloud Sim**: LocalStack (local AWS emulation)
