@@ -1,0 +1,64 @@
+name: Go Toolchain Release Check
+
+on:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check-go-release:
+    name: Check for newer Go releases
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compare latest stable Go with project pin
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          latest=$(curl -fsSL https://go.dev/dl/?mode=json |
+            jq -r '[.[] | select(.stable)][0].version' |
+            sed 's/^go//')
+          pinned=$(awk '/^go / { print $2; exit }' apps/resource-api/go.mod)
+          latest_series=$(echo "$latest" | awk -F. '{ print $1 "." $2 }')
+          pinned_series=$(echo "$pinned" | awk -F. '{ print $1 "." $2 }')
+
+          echo "Latest stable Go: $latest"
+          echo "Pinned Go: $pinned"
+
+          if [ "$latest_series" = "$pinned_series" ]; then
+            echo "Go toolchain is aligned."
+            exit 0
+          fi
+
+          issue_title="Go toolchain upgrade available: $latest"
+          issue_number=$(gh issue list \
+            --repo "$GITHUB_REPOSITORY" \
+            --state open \
+            --search "in:title \"Go toolchain upgrade available\"" \
+            --json number \
+            --jq '.[0].number')
+
+          issue_body="A newer stable Go release is available.
+
+          - Latest stable: Go $latest
+          - Project pin: Go $pinned
+          - Update apps/resource-api/go.mod
+          - Update .github/workflows/validate.yml
+          - Update the Go badge and project documentation
+
+          This issue is maintained automatically by the Go Toolchain Release Check workflow."
+
+          if [ -n "$issue_number" ]; then
+            gh issue edit "$issue_number" \
+              --title "$issue_title" \
+              --body "$issue_body"
+          else
+            gh issue create \
+              --title "$issue_title" \
+              --body "$issue_body"
+          fi
